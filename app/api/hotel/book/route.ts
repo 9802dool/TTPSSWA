@@ -27,6 +27,40 @@ export const runtime = "nodejs";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HOTEL_APP_UNAVAILABLE =
+  "Booking service unavailable, please try again or contact us.";
+
+function hotelForwardConfig(): { url: string; secret: string } | null {
+  const url = process.env.HOTEL_APP_URL?.trim();
+  const secret = process.env.HOTEL_API_SECRET?.trim();
+  if (!url || !secret) return null;
+  return { url: url.replace(/\/$/, ""), secret };
+}
+
+function hotelAppBookingId(data: unknown): string {
+  if (!data || typeof data !== "object") return "";
+  const record = data as Record<string, unknown>;
+  if (typeof record.id === "string" && record.id.trim()) return record.id.trim();
+  if (typeof record.bookingId === "string" && record.bookingId.trim()) return record.bookingId.trim();
+  const booking = record.booking;
+  if (booking && typeof booking === "object") {
+    const id = (booking as Record<string, unknown>).id;
+    if (typeof id === "string" && id.trim()) return id.trim();
+  }
+  return "";
+}
+
+function hotelAppMessage(data: unknown, fallback: string): string {
+  if (data && typeof data === "object") {
+    const record = data as Record<string, unknown>;
+    for (const key of ["message", "error"] as const) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+  }
+  return fallback;
+}
+
 export async function POST(request: Request) {
   const clientIP = getClientIP(request);
 
@@ -215,6 +249,105 @@ export async function POST(request: Request) {
       `- ${formatRoomCategory(l.roomCategory)} ×${l.roomCount} × ${nights} night${nights === 1 ? "" : "s"} @ TTD $${rates[l.roomCategory].toLocaleString("en-TT")} = TTD $${l.subtotal.toLocaleString("en-TT")}`,
   );
   const totalRooms = roomLines.reduce((s, l) => s + l.roomCount, 0);
+
+  const forward = hotelForwardConfig();
+  if (forward) {
+    // Preview test only. The hotel staff app stores the booking and sends mail.
+    const mealsSelected = guestMealSelections.some(
+      (meal) => meal.breakfast || meal.lunch || meal.dinner,
+    );
+    const payload: Record<string, unknown> = {
+      guestName,
+      email,
+      phone,
+      checkIn,
+      checkOut,
+      guests,
+      rooms: roomLines.map((line) => ({
+        roomCategory: line.roomCategory,
+        roomCount: line.roomCount,
+      })),
+      isMember,
+      membershipNumber,
+      specialRequests,
+    };
+    if (mealsSelected) payload.guestMealSelections = guestMealSelections;
+
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${forward.url}/api/bookings`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-hotel-api-secret": forward.secret,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (error) {
+      console.error("hotel app booking request failed:", error);
+      return NextResponse.json({ message: HOTEL_APP_UNAVAILABLE }, { status: 502 });
+    }
+
+    const upstreamBody = await upstream.json().catch(() => null);
+    if (upstream.status === 201) {
+      const id = hotelAppBookingId(upstreamBody);
+      if (!id) {
+        console.error("hotel app booking succeeded without an id");
+      }
+      return NextResponse.json(
+        {
+          message: "Booking request received. Your reservation is awaiting confirmation.",
+          booking: {
+            id: id || "pending",
+            status: "PENDING",
+            guestName,
+            email,
+            phone,
+            roomLines,
+            roomCategory: roomLines.length === 1 ? roomLines[0].roomCategory : null,
+            roomCount: totalRooms,
+            checkIn,
+            checkOut,
+            guests,
+            meals,
+            specialRequests,
+          },
+          estimatedTotal: estimate.total,
+          roomsSubtotal: estimate.roomsSubtotal,
+          mealsSubtotal: estimate.mealsSubtotal,
+          guestEmailSent: false,
+        },
+        { status: 201 },
+      );
+    }
+
+    if (upstream.status === 409) {
+      return NextResponse.json(
+        {
+          message: hotelAppMessage(
+            upstreamBody,
+            "Sorry, the selected rooms are not available for those dates.",
+          ),
+        },
+        { status: 409 },
+      );
+    }
+
+    if (upstream.status === 400) {
+      return NextResponse.json(
+        { message: hotelAppMessage(upstreamBody, "Please check the booking details and try again.") },
+        { status: 400 },
+      );
+    }
+
+    console.error(
+      "hotel app booking failed:",
+      upstream.status,
+      hotelAppMessage(upstreamBody, "no message"),
+    );
+    return NextResponse.json({ message: HOTEL_APP_UNAVAILABLE }, { status: 502 });
+  }
 
   const result = await reserveHotelRooms({
     guestName,

@@ -44,6 +44,8 @@ Accepted on-values are `true`, `1`, `yes`, and `on` (any other value, or leaving
 
 Home, About, Executive team, Central Committee Representatives, Committees, Subsidiaries (without the hotel link while `ENABLE_HOTEL` is off), Partnership, Rule Book, and Privacy Policy stay available either way.
 
+To try hotel bookings against the separate staff app on a **Preview** deployment only, set `ENABLE_HOTEL=true` plus `HOTEL_APP_URL` (the staff app origin, no trailing path) and `HOTEL_API_SECRET` on that preview. `/api/hotel/book` then POSTs the booking to the staff app and does not write Redis, Supabase, or send its own booking emails. Leave `HOTEL_APP_URL` and `HOTEL_API_SECRET` unset in Production so live behaviour does not change.
+
 ### Expo web + “Network error” / failed API calls
 
 If the mobile web app is on a different domain than this site, the browser blocks API responses unless CORS is enabled. After setting `MOBILE_WEB_ORIGINS` or `MOBILE_WEB_ALLOW_ALL_VERCEL=1` on **this** (TTPSSWA) Vercel project, redeploy.

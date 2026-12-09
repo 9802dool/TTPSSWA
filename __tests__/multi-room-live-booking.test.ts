@@ -57,6 +57,8 @@ const base = {
 describe("POST /api/hotel/book (multi-room)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.HOTEL_APP_URL;
+    delete process.env.HOTEL_API_SECRET;
     vi.mocked(reserveHotelRooms).mockImplementation(async (d) => ({
       ok: true,
       booking: {
