@@ -52,6 +52,8 @@ import { reserveHotelRooms } from "../lib/simple-hotel-booking-storage";
 describe("Hotel Booking API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.HOTEL_APP_URL;
+    delete process.env.HOTEL_API_SECRET;
   });
 
   const createRequest = (body: Record<string, unknown>) => {
@@ -506,6 +508,94 @@ describe("Hotel Booking API", () => {
       expect(nonMemberData.estimatedTotal).toBeGreaterThan(
         memberData.estimatedTotal,
       );
+    });
+  });
+
+  describe("staff app forward mode", () => {
+    const forwardBooking = {
+      guestName: "Jane Officer",
+      email: "jane@example.com",
+      phone: "1-868-555-0199",
+      checkIn: "2026-12-10",
+      checkOut: "2026-12-12",
+      guests: 1,
+      isMember: false,
+      membershipNumber: "",
+      specialRequests: "Ground floor",
+      rooms: [{ roomCategory: "SINGLE_OCCUPANCY", roomCount: 1 }],
+      guestMealSelections: [{ guestIndex: 0, breakfast: true, lunch: false, dinner: false }],
+    };
+
+    beforeEach(() => {
+      process.env.HOTEL_APP_URL = "https://hotel-staff.example/";
+      process.env.HOTEL_API_SECRET = "preview-secret";
+    });
+
+    it("posts the booking and skips local storage", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ id: "staff-42", status: "PENDING" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const response = await POST(createRequest(forwardBooking));
+      const data = await response.json();
+
+      expect(response.status).toBe(201);
+      expect(data.booking.id).toBe("staff-42");
+      expect(data.booking.status).toBe("PENDING");
+      expect(data.message).toMatch(/awaiting confirmation/i);
+      expect(reserveHotelRooms).not.toHaveBeenCalled();
+
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe("https://hotel-staff.example/api/bookings");
+      expect((init.headers as Record<string, string>)["x-hotel-api-secret"]).toBe("preview-secret");
+      const sent = JSON.parse(String(init.body));
+      expect(sent.rooms).toEqual([{ roomCategory: "SINGLE_OCCUPANCY", roomCount: 1 }]);
+      expect(sent.guestMealSelections).toEqual(forwardBooking.guestMealSelections);
+      expect(sent.specialRequests).toBe("Ground floor");
+      vi.unstubAllGlobals();
+    });
+
+    it("returns 409 when the staff app has no rooms", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(JSON.stringify({ message: "Those rooms are already booked." }), { status: 409 }),
+        ),
+      );
+      const response = await POST(createRequest(forwardBooking));
+      const data = await response.json();
+      expect(response.status).toBe(409);
+      expect(data.message).toBe("Those rooms are already booked.");
+      expect(reserveHotelRooms).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
+    it("passes a 400 message through", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(JSON.stringify({ message: "Check-out must be after check-in." }), { status: 400 }),
+        ),
+      );
+      const response = await POST(createRequest(forwardBooking));
+      const data = await response.json();
+      expect(response.status).toBe(400);
+      expect(data.message).toBe("Check-out must be after check-in.");
+      vi.unstubAllGlobals();
+    });
+
+    it("returns 502 when the staff app is unavailable", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
+      const response = await POST(createRequest(forwardBooking));
+      const data = await response.json();
+      expect(response.status).toBe(502);
+      expect(data.message).toMatch(/booking service unavailable/i);
+      expect(reserveHotelRooms).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
     });
   });
 });
