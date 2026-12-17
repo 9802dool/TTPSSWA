@@ -20,11 +20,13 @@ type ImageSlide = {
   id: string;
   kind: "image";
   label: string;
-  src: string;
+  /** Square artwork for the phone hero. */
+  phoneSrc: string;
+  /** Wide artwork for the desktop hero (2560×730). */
+  desktopSrc: string;
   alt: string;
+  /** Full original flyer opened when the slide is tapped. */
   href: string;
-  width: number;
-  height: number;
   durationMs: number;
   /** Epoch ms. The slide is removed once this instant is reached. */
   hideAtMs?: number;
@@ -54,11 +56,10 @@ const HERO_SLIDES: HeroSlide[] = [
     id: "christmas-soiree-2026",
     kind: "image",
     label: "Christmas Cocktail Soirée",
-    src: "/events/christmas-soiree-2026.jpg",
+    phoneSrc: "/events/christmas-soiree-2026-phone.jpg",
+    desktopSrc: "/events/christmas-soiree-2026-desktop.jpg",
     alt: SOIREE_ALT,
     href: "/events/christmas-soiree-2026.jpg",
-    width: 1122,
-    height: 1402,
     durationMs: IMAGE_SLIDE_MS,
     hideAtMs: SOIREE_HIDE_AT_MS,
   },
@@ -185,20 +186,11 @@ function HeroFrame({
                 }}
               >
                 <Image
-                  src={slide.src}
-                  alt=""
-                  fill
-                  sizes="100vw"
-                  className="scale-110 object-cover blur-2xl"
-                  aria-hidden
-                />
-                <span className="absolute inset-0 bg-navy/55" aria-hidden />
-                <Image
-                  src={slide.src}
+                  src={mode === "phone" ? slide.phoneSrc : slide.desktopSrc}
                   alt={slide.alt}
                   fill
                   sizes="100vw"
-                  className="object-contain pb-8"
+                  className="object-cover"
                   priority={slideIndex === 0}
                 />
               </a>
