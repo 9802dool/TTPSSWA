@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { ChristmasSoireeFlyer } from "@/components/ChristmasSoireeFlyer";
 
 const PHONE_SRC = "/protective-arms-monarch-competition-2027-phone.mp4";
 const PHONE_POSTER = "/posters/protective-arms-monarch-competition-2027-phone.jpg";
@@ -69,6 +70,7 @@ function DesktopHero() {
 export function HeroVideoSlideshow() {
   return (
     <>
+      <ChristmasSoireeFlyer />
       <PhoneHero />
       <DesktopHero />
     </>
