@@ -1,3 +1,20 @@
+import { isSectionEnabled } from "@/lib/feature-flags";
+
+function fallbackSupportLine(): string {
+  const canApply = isSectionEnabled("membershipSignup");
+  const canServices = isSectionEnabled("membershipServices");
+  if (canApply && canServices) {
+    return "Apply online, explore member services, and meet the executive team.";
+  }
+  if (canApply) {
+    return "Apply online and meet the executive team.";
+  }
+  if (canServices) {
+    return "Explore member services and meet the executive team.";
+  }
+  return "Meet the executive team, and explore the committees and rule book.";
+}
+
 export function HeroFallback() {
   return (
     <div data-hero-fallback="" className="relative overflow-hidden bg-navy text-white">
@@ -18,8 +35,7 @@ export function HeroFallback() {
             <span className="mt-3 block text-white text-fluid-4xl">Social &amp; Welfare Association</span>
           </p>
           <p className="mx-auto mt-5 max-w-[min(100%,42rem)] text-[1em] leading-relaxed text-slate-300 md:mx-0">
-            Advocacy, benefits, and community for officers. Apply online, explore member services, and meet the
-            executive team.
+            Advocacy, benefits, and community for officers. {fallbackSupportLine()}
           </p>
         </div>
       </div>
