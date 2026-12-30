@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { HeroFallback } from '@/components/HeroFallback';
 import { HeroVideoSlideshow } from '@/components/HeroVideoSlideshow';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
@@ -40,6 +41,7 @@ export default function HomePage() {
         <section className="relative overflow-hidden border-b border-line bg-navy text-white">
           <h1 className="sr-only">Trinidad and Tobago Police Service Social and Welfare Association</h1>
           <HeroVideoSlideshow />
+          <HeroFallback />
           <nav
             aria-label="Member actions"
             className="relative border-t border-white/15 bg-black/30"

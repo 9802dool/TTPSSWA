@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { AnalyticsTracker } from '@/components/AnalyticsTracker';
+import { heroExpiryBootScript } from '@/lib/hero-slides';
 import { SITE_LOGO_SRC } from '@/lib/site-logo';
 import { ASSOCIATION_NAME, SHARE_IMAGE, SITE_NAME, SITE_ORIGIN, absoluteUrl } from '@/lib/site';
 import './globals.css';
@@ -51,6 +52,9 @@ const organizationJsonLd = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: heroExpiryBootScript() }} />
+      </head>
       <body className="min-h-screen bg-canvas antialiased text-ink [font-size:clamp(0.9375rem,0.88rem+0.25vw,1.0625rem)]">
         <script
           type="application/ld+json"
